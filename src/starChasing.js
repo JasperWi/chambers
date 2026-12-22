@@ -23,7 +23,7 @@ export function intersectsViewport(x,y,halfWidth=0,halfHeight=0) {
   return x+halfWidth>0 && x-halfWidth<1 && y+halfHeight>0 && y-halfHeight<1;
 }
 function roundCount(family) {
-  return {bowl:65,cross:150,signed:15,spark:49,wild:29}[family];
+  return {bowl:65,cross:105,signed:15,spark:49,wild:29}[family];
 }
 // Conservative square bounds include the brief transition swell.
 export function symbolsOverlap(a,b) {

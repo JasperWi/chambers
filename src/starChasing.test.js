@@ -62,7 +62,7 @@ test('rounds reuse assets for density while signed count stays limited', () => {
   assert.equal(signed.length,15);
   assert.equal(new Set(signed.map(p=>p.x)).size,5);
   assert.equal(new Set(signed.map(p=>p.y)).size,3);
-  assert.equal(cross.length,150);
+  assert.equal(cross.length,105);
   assert.equal(bowl.length,65);
   assert.equal(spark.length,49);
   assert.equal(wild.length,29);
