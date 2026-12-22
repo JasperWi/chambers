@@ -7,7 +7,7 @@ const smooth=t=>t*t*(3-2*t);
 const mix=(a,b,t)=>a+(b-a)*t;
 const INK='#4f5796';
 const WORD_SCALE=.54/5;
-const WORD_COUNT=150;
+const WORD_COUNT=105;
 const MARK_SIZE=.014;
 const MARK_SCALE=MARK_SIZE/.026;
 const asset=import.meta.env.BASE_URL+'assets/';
@@ -97,15 +97,33 @@ export function FinaleCanvas({mode,found,onComplete,onReveal,onReturn}) {
       });
       ctx.globalAlpha=1;
     }
-    function drawMarks() {
+    function drawMarks(otherOpacity=1) {
+      const opacity=ctx.globalAlpha;
       const size=Math.min(w,h)*MARK_SIZE*zoom;
       ctx.fillStyle=INK; ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.font=`${size}px Arial, sans-serif`;
       for (let i=0;i<marks.length;i++) {
         const p=screen(marks[i]);
         if (p.x < -size || p.x>w+size || p.y < -size || p.y>h+size) continue;
-        ctx.fillText(i===odd ? '−' : '×',p.x,p.y);
+        if (i===odd) {
+          ctx.save(); drawCenteredMinus(p.x,p.y,size); ctx.restore();
+        } else if (otherOpacity>0) {
+          ctx.globalAlpha=opacity*otherOpacity; ctx.fillText('×',p.x,p.y); ctx.globalAlpha=opacity;
+        }
       }
+    }
+    function revealMinusFont() {
+      ctx.font='100px Arial, sans-serif';
+      const m=ctx.measureText('−');
+      const width=m.actualBoundingBoxLeft+m.actualBoundingBoxRight || 60;
+      return 100*Math.min(w*.42,h*.65)/width;
+    }
+    function drawCenteredMinus(x,y,font) {
+      ctx.font=`${font}px Arial, sans-serif`;
+      ctx.textAlign='center'; ctx.textBaseline='alphabetic';
+      const m=ctx.measureText('−');
+      ctx.fillText('−',x+(m.actualBoundingBoxLeft-m.actualBoundingBoxRight)/2,
+        y+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2);
     }
     function drawSlots(t,returning) {
       const target=document.querySelector('.exit-slots')?.getBoundingClientRect();
@@ -115,20 +133,25 @@ export function FinaleCanvas({mode,found,onComplete,onReveal,onReturn}) {
       const x=mix(center.x,end.x,travel),y=mix(center.y,end.y,travel);
       const font=mix(Math.min(w,h)*.16,15,travel);
       const spacing=font*.8;
-      const write=returning ? 1 : smooth(clamp(t/2,0,1));
+      const write=returning ? 1 : smooth(clamp(t/1.6,0,1));
+      const slotOpacity=returning ? 1 : smooth(clamp(t/.5,0,1));
+      ctx.save(); ctx.globalAlpha=slotOpacity;
       ctx.fillStyle='#78857c'; ctx.textAlign='center'; ctx.textBaseline='middle';
       ctx.font=`600 ${font}px monospace`;
       slots.forEach((mark,i)=>{
         const sx=x+(i-.5)*spacing;
         ctx.fillText('_',sx,y+font*.42);
         if (mark && mark!=='−') ctx.fillText(mark,sx,y-font*.3);
-        if (mark==='−') {
-          ctx.save();
-          ctx.beginPath(); ctx.rect(sx-font*.4,y-font, font*.8*write,font*1.6); ctx.clip();
-          ctx.fillText(mark,sx,y-font*.3);
-          ctx.restore();
-        }
       });
+      ctx.restore();
+      const minusIndex=slots.indexOf('−');
+      if (minusIndex>=0) {
+        const sx=x+(minusIndex-.5)*spacing;
+        const startFont=revealMinusFont();
+        ctx.save(); ctx.fillStyle=INK;
+        drawCenteredMinus(mix(w/2,sx,write),mix(h/2,y-font*.3,write),mix(startFont,font,write));
+        ctx.restore();
+      }
     }
     function tick(now) {
       const dt=last ? Math.min(.06,(now-last)/1000) : 0; last=now;
@@ -160,12 +183,13 @@ export function FinaleCanvas({mode,found,onComplete,onReveal,onReturn}) {
       } else if (phase==='auto') {
         const t=smooth(clamp(phaseTime/4,0,1)),p=marks[odd];
         camera={x:mix(auto.camera.x,p.x,t),y:mix(auto.camera.y,p.y,t)};
-        const finalZoom=4*Math.max(w,h)/(.6*MARK_SIZE*Math.min(w,h));
+        const finalZoom=revealMinusFont()/(MARK_SIZE*Math.min(w,h));
         zoom=auto.zoom*Math.pow(finalZoom/auto.zoom,t);
-        drawMarks();
+        drawMarks(1-smooth(clamp((t-.4)/.6,0,1)));
         if (t===1) { phase='hold'; phaseTime=0; }
       } else if (phase==='hold') {
-        drawMarks();
+        ctx.fillStyle=INK;
+        drawCenteredMinus(w/2,h/2,revealMinusFont());
         if (phaseTime>=60) {
           slots=codeSlots(revealSlot(callbacks.current.found,'−'));
           canvas.parentElement.classList.add('finale-writing');
